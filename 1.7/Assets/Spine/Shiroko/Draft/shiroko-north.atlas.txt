@@ -1,0 +1,12 @@
+shiroko-north.png
+size: 2048, 2048
+filter: Linear, Linear
+pma: false
+direction-body
+bounds: 2, 2, 576, 1312
+held-weapon
+bounds: 582, 2, 192, 288
+held-draft-weapon
+bounds: 778, 2, 560, 352
+preview-flare
+bounds: 1342, 2, 64, 80

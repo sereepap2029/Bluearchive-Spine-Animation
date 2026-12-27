@@ -1,0 +1,9 @@
+# Rendered review images and clips.
+preview/
+previews/
+/references/concepts/
+
+# Keep production inputs and references from each character directory.
+/design/*/*
+!/design/*/build/
+!/design/*/references/

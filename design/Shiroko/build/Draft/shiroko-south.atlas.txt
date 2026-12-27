@@ -1,0 +1,18 @@
+shiroko-south.png
+size: 2048, 2048
+filter: Linear, Linear
+pma: false
+draft-body
+bounds: 2, 2, 608, 1360
+direction-body
+bounds: 614, 2, 608, 1344
+held-draft-weapon
+bounds: 1226, 2, 560, 352
+draft-grip-hands
+bounds: 2, 1366, 400, 240
+held-weapon
+bounds: 406, 1366, 80, 176
+grip-hands
+bounds: 490, 1366, 192, 144
+preview-flare
+bounds: 686, 1366, 64, 80

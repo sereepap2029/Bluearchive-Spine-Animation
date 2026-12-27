@@ -1,0 +1,68 @@
+shiroko-combat.png
+size: 2048, 2048
+filter: Linear, Linear
+pma: false
+torso
+bounds: 2, 2, 880, 1392
+head
+bounds: 886, 2, 544, 480
+hair-near
+bounds: 1434, 2, 352, 416
+satchel
+bounds: 1790, 2, 160, 368
+legs-far
+bounds: 2, 1398, 144, 272
+scarf-tail
+bounds: 150, 1398, 272, 272
+arm-near
+bounds: 426, 1398, 192, 272
+ear-near
+bounds: 622, 1398, 240, 256
+legs-near
+bounds: 866, 1398, 208, 240
+arm-far
+bounds: 1078, 1398, 128, 240
+skirt
+bounds: 1210, 1398, 272, 224
+hair-far
+bounds: 1486, 1398, 80, 224
+ear-far
+bounds: 1570, 1398, 176, 192
+shoe-far
+bounds: 1750, 1398, 224, 144
+hand-near
+bounds: 2, 1674, 96, 144
+shoe-near
+bounds: 102, 1674, 208, 128
+hand-far
+bounds: 314, 1674, 112, 128
+scarf-collar
+bounds: 430, 1674, 288, 128
+halo
+bounds: 722, 1674, 352, 112
+eyes-half
+bounds: 1078, 1674, 208, 112
+eyes-closed
+bounds: 1290, 1674, 208, 112
+aim-jacket
+bounds: 886, 488, 320, 272
+aim-sleeve-far
+bounds: 1210, 488, 160, 192
+aim-sleeve-near
+bounds: 1374, 488, 256, 240
+aim-hand-far
+bounds: 1634, 488, 96, 80
+aim-hand-near
+bounds: 1734, 488, 80, 80
+draft-palm-far
+bounds: 1818, 488, 96, 96
+held-weapon
+bounds: 886, 764, 304, 128
+preview-flare
+bounds: 1194, 764, 80, 48
+draft-hand-far
+bounds: 1278, 764, 96, 96
+draft-hand-near
+bounds: 1378, 764, 80, 80
+held-draft-weapon
+bounds: 1462, 764, 480, 416

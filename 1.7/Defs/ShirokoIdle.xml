@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <SpriteEvo.SpineAssetDef>
+    <defName>BASA_ShirokoIdleAsset</defName>
+    <runtimeVersion>Spine42</runtimeVersion>
+    <assetFolder>Assets/Spine/Shiroko</assetFolder>
+    <skeletonFile>shiroko.spine.json</skeletonFile>
+    <atlasFile>shiroko.atlas.txt</atlasFile>
+    <binarySkeleton>false</binarySkeleton>
+    <straightAlphaInput>true</straightAlphaInput>
+    <scale>0.00125</scale>
+    <defaultMix>0.14</defaultMix>
+  </SpriteEvo.SpineAssetDef>
+
+  <SpriteEvo.SpineSkeletonDef>
+    <defName>BASA_ShirokoIdle</defName>
+    <asset>BASA_ShirokoIdleAsset</asset>
+    <channel>body</channel>
+    <properties>
+      <skin>default</skin>
+      <idleAnimation>Idle</idleAnimation>
+      <loop>true</loop>
+    </properties>
+    <meshRender>
+      <drawSize>(1.15, 1.15)</drawSize>
+      <drawOffset>(0, 0, -0.46)</drawOffset>
+      <flipMode>KeepHorizontal</flipMode>
+      <ignoreBodyRotation>true</ignoreBodyRotation>
+    </meshRender>
+    <pawnRender>
+      <workerClass>BlueArchive.SpineAnimation.ShirokoIdleWorker</workerClass>
+      <skipNodes>AllVanilla</skipNodes>
+    </pawnRender>
+  </SpriteEvo.SpineSkeletonDef>
+</Defs>

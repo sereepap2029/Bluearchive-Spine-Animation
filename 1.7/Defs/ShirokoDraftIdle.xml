@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <SpriteEvo.SpineAssetDef Name="BASA_ShirokoDraftAssetBase" Abstract="True">
+    <runtimeVersion>Spine42</runtimeVersion>
+    <assetFolder>Assets/Spine/Shiroko/Draft</assetFolder>
+    <binarySkeleton>false</binarySkeleton>
+    <straightAlphaInput>true</straightAlphaInput>
+    <scale>0.00125</scale>
+  </SpriteEvo.SpineAssetDef>
+
+  <SpriteEvo.SpineAssetDef ParentName="BASA_ShirokoDraftAssetBase">
+    <defName>BASA_ShirokoDraftSouth</defName>
+    <skeletonFile>shiroko-south.spine.json</skeletonFile>
+    <atlasFile>shiroko-south.atlas.txt</atlasFile>
+  </SpriteEvo.SpineAssetDef>
+
+  <SpriteEvo.SpineAssetDef ParentName="BASA_ShirokoDraftAssetBase">
+    <defName>BASA_ShirokoDraftNorth</defName>
+    <skeletonFile>shiroko-north.spine.json</skeletonFile>
+    <atlasFile>shiroko-north.atlas.txt</atlasFile>
+  </SpriteEvo.SpineAssetDef>
+
+  <SpriteEvo.SpineAssetDef ParentName="BASA_ShirokoDraftAssetBase">
+    <defName>BASA_ShirokoDraftSide</defName>
+    <skeletonFile>shiroko-combat.spine.json</skeletonFile>
+    <atlasFile>shiroko-combat.atlas.txt</atlasFile>
+  </SpriteEvo.SpineAssetDef>
+
+  <SpriteEvo.SpineSkeletonDef>
+    <defName>BASA_ShirokoDraftIdle</defName>
+    <asset>BASA_ShirokoDraftSouth</asset>
+    <channel>body</channel>
+    <facingAssets>
+      <north>BASA_ShirokoDraftNorth</north>
+      <east>BASA_ShirokoDraftSide</east>
+      <west>BASA_ShirokoDraftSide</west>
+    </facingAssets>
+    <properties>
+      <skin>default</skin>
+      <idleAnimation>DraftIdle</idleAnimation>
+      <loop>true</loop>
+    </properties>
+    <meshRender>
+      <drawSize>(1.15, 1.15)</drawSize>
+      <drawOffset>(0, 0, -0.46)</drawOffset>
+      <flipMode>WestOnly</flipMode>
+      <slotDepth>0.001</slotDepth>
+      <ignoreBodyRotation>true</ignoreBodyRotation>
+    </meshRender>
+    <pawnRender>
+      <workerClass>BlueArchive.SpineAnimation.ShirokoIdleWorker</workerClass>
+      <skipNodes>Body, Head, Hair, Apparel, HeadBase, Beard, HeadTattoo</skipNodes>
+    </pawnRender>
+  </SpriteEvo.SpineSkeletonDef>
+
+  <BlueArchive.SpineAnimation.ShirokoWeaponGripDef>
+    <defName>BASA_WhiteFangHandFit</defName>
+    <weapon>White_fang</weapon>
+    <grip>(0.283203125, 0.58203125)</grip>
+    <support>(0.630859375, 0.548828125)</support>
+  </BlueArchive.SpineAnimation.ShirokoWeaponGripDef>
+</Defs>
