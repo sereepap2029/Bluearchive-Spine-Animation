@@ -8,6 +8,7 @@ const production = path.join(root, "design/Shiroko/build/Draft");
 const destination = path.join(root, "1.7/Assets/Spine/Shiroko/Draft");
 const approvedAim = path.join(work, "aim-shoot/v4");
 const approvedMelee = path.join(work, "melee-review-v5");
+const approvedTwoHanded = path.join(work, "twohand-review-v2");
 
 const exportsToPack = [
   ["south", "shiroko-south", "combat-directional/south"],
@@ -113,8 +114,8 @@ function addUniformPoses(asset, regular) {
   skeleton.skeleton.hash = `${skeleton.skeleton.hash}-uniform-v1`;
 }
 
-function addMeleePoses(skeleton, melee) {
-  const prefix = name => name === "review-sword" ? "melee-weapon" : `melee-${name.replace(/^(?:review-)+/, "")}`;
+function addMeleePoses(skeleton, melee, layer) {
+  const prefix = name => layer + "-" + (name === "review-sword" ? "weapon" : name.replace(/^(?:review-)+/, ""));
   const existing = skeleton.slots;
   const meleeSlots = graftLayer(skeleton, melee, prefix, name => name);
   // Appending the new slots keeps the existing combat draw-order offsets intact.
@@ -130,7 +131,7 @@ function addMeleePoses(skeleton, melee) {
     clip.slots = {...setup, ...clip.slots};
     skeleton.animations[name] = clip;
   }
-  skeleton.skeleton.hash += "-melee-v5";
+  skeleton.skeleton.hash += "-" + melee.skeleton.hash;
 }
 
 function atlasRegions(atlas) {
@@ -138,7 +139,7 @@ function atlasRegions(atlas) {
     .map(([, name, bounds]) => [name, bounds]));
 }
 
-function shareRegularPage(sideAtlas, regularAtlas, melee) {
+function shareRegularPage(sideAtlas, regularAtlas, ...layers) {
   const regions = atlasRegions(regularAtlas);
   const sideRegions = atlasRegions(sideAtlas);
   if (!regions.size || [...regions].some(([name, bounds]) => sideRegions.get(name) !== bounds)) {
@@ -147,7 +148,7 @@ function shareRegularPage(sideAtlas, regularAtlas, melee) {
 
   const page = regularAtlas.trim().replace(/^[^\r\n]+/, sideAtlas.split(/\r?\n/, 1)[0]);
   const extra = new Set();
-  for (const slot of Object.values(melee.skins[0].attachments)) {
+  for (const slot of layers.flatMap(layer => Object.values(layer.skins[0].attachments))) {
     for (const [name, attachment] of Object.entries(slot)) {
       const region = attachment.path ?? name;
       if (!regions.has(region)) extra.add(region);
@@ -161,8 +162,10 @@ function shareRegularPage(sideAtlas, regularAtlas, melee) {
 }
 
 async function promoteDraft() {
-  const [melee, meleeAtlas, meleeArt] = await Promise.all([
+  const [melee, twoHanded, meleeAtlas, meleeArt] = await Promise.all([
     fs.readFile(path.join(approvedMelee, "shiroko-review.spine.json"), "utf8").then(JSON.parse).then(prepareMelee),
+    fs.readFile(path.join(approvedTwoHanded, "shiroko-review.spine.json"), "utf8").then(JSON.parse)
+      .then(review => prepareMelee(review, true)),
     fs.readFile(path.join(approvedMelee, "shiroko-review.atlas"), "utf8"),
     fs.readFile(path.join(approvedMelee, "shiroko-combat-game.png"))
   ]);
@@ -220,12 +223,13 @@ async function promoteDraft() {
     fs.readFile(`${regularPath}.spine.json`, "utf8").then(JSON.parse),
     fs.readFile(`${regularPath}.atlas.txt`, "utf8")
   ]);
-  const regularPage = shareRegularPage(side.atlas, regularAtlas, melee);
+  const regularPage = shareRegularPage(side.atlas, regularAtlas, melee, twoHanded);
   const north = assets.find(asset => asset.stem === "shiroko-north");
   north.atlas = `${north.atlas.trimEnd()}\n\n${regularPage}\n`;
   for (const asset of assets) {
     addUniformPoses(asset, regular);
-    addMeleePoses(asset.skeleton, melee);
+    addMeleePoses(asset.skeleton, melee, "melee");
+    addMeleePoses(asset.skeleton, twoHanded, "twohand");
   }
 
   await fs.mkdir(production, {recursive: true});

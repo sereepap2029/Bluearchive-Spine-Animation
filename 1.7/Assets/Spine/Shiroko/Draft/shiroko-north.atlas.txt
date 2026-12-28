@@ -67,3 +67,5 @@ aim-jacket
 bounds: 886, 488, 320, 272
 aim-sleeve-near
 bounds: 1374, 488, 256, 240
+draft-hand-far
+bounds: 1278, 764, 96, 96

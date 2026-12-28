@@ -63,6 +63,23 @@ namespace BlueArchive.SpineAnimation
         }
 
         internal bool Fitted => fitted;
+        private bool twoHanded;
+        internal string MeleeIdleClip => twoHanded ? "TwoHandedMeleeIdle" : "MeleeIdle";
+        internal string MeleeSwingClip => twoHanded ? "TwoHandedMeleeSwing" : "MeleeSwing";
+
+        // RimWorld has no universal hand-count field. Keep this choice local to the outfit.
+        private static bool UsesTwoHands(ThingDef def)
+        {
+            if (def.defName is "MeleeWeapon_LongSword" or "MeleeWeapon_Spear" or "MeleeWeapon_BreachAxe"
+                or "MeleeWeapon_Warhammer" or "MeleeWeapon_PsyfocusStaff"
+                or "MeleeWeapon_MonoSword" or "MeleeWeapon_MonoSwordBladelink"
+                or "MeleeWeapon_PlasmaSword" or "MeleeWeapon_PlasmaSwordBladelink"
+                or "MeleeWeapon_Zeushammer" or "MeleeWeapon_ZeusHammerBladelink")
+            {
+                return true;
+            }
+            return def.weaponTags?.Exists(tag => tag is "LongSword" or "Spear" or "TwoHanded" or "TwoHandedMelee") == true;
+        }
 
         internal float GripAxisAngle => Mathf.Atan2(
             (grip.y - aimSupport.y) * region.height, (aimSupport.x - grip.x) * region.width) * Mathf.Rad2Deg;
@@ -92,6 +109,18 @@ namespace BlueArchive.SpineAnimation
                 TextureBounds silhouette = BoundsCache.GetValue(texture, FindBounds);
                 // Core melee textures point right. The grip bone supplies the entire pose angle,
                 // including the tilt that vanilla would otherwise add via equippedAngleOffset.
+                if (UsesTwoHands(weapon.def))
+                {
+                    // Match the v2 hilt. Both hands are fixed on the handle, 73 units apart
+                    // over a visible length of 788. The support hand is nearer the pommel.
+                    const float primary = 0.17f;
+                    const float rear = primary - 73f / 788f;
+                    return new ShirokoDraftWeapon(texture, material.color,
+                        silhouette.Sample(primary, 0.5f), silhouette.Sample(rear, 0.5f))
+                    {
+                        twoHanded = true
+                    };
+                }
                 const float handle = 0.18f;
                 const float blade = 1f - handle;
                 return new ShirokoDraftWeapon(texture, material.color,
@@ -135,17 +164,17 @@ namespace BlueArchive.SpineAnimation
         internal void ApplyMelee(ISkeletonPose pose)
         {
             Skeleton skeleton = GetSkeleton(pose);
-            Slot slot = skeleton?.FindSlot("melee-weapon");
-            Bone lengthGuide = skeleton?.FindBone("melee-length");
-            if (slot == null || lengthGuide == null)
+            Slot slot = skeleton?.FindSlot(twoHanded ? "twohand-weapon" : "melee-weapon");
+            Bone guide = skeleton?.FindBone(twoHanded ? "twohand-support-grip" : "melee-length");
+            if (slot == null || guide == null || guide.Parent != slot.Bone)
             {
                 fitted = false;
                 return;
             }
 
             MeshAttachment mesh = attachments.GetValue(skeleton, CreateMesh);
-            fitted = FitQuad(mesh.Vertices, region.width, region.height, grip, support,
-                Vector2.zero, new Vector2(lengthGuide.Data.X * meleeScale, 0f), false);
+            Vector2 target = twoHanded ? new Vector2(guide.X, guide.Y) : new Vector2(guide.Data.X * meleeScale, 0f);
+            fitted = FitQuad(mesh.Vertices, region.width, region.height, grip, support, Vector2.zero, target, false);
             mesh.Triangles = FrontTriangles;
             slot.Attachment = fitted ? mesh : null;
         }

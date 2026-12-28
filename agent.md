@@ -1,4 +1,12 @@
-# Project file locations
+# Project instructions
+
+## Preview every new design and animation before implementation
+
+Show the user a versioned still for each new design and a playable video for each new animation, including animations for existing characters. **Stop and wait for the user's explicit approval of the preview before implementing it.**
+
+Keep preview work in the character's `working/` and `previews/` folders. Until approval, leave production code, `build/` exports, and installed game files unchanged. If the user requests changes, show a new version and wait for approval again. Implement only the approved version.
+
+## Project file locations
 
 Keep all temporary files inside this project. Never write temporary files or previews to drive C.
 

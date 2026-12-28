@@ -28,8 +28,6 @@ namespace BlueArchive.SpineAnimation
         private const string WalkClip = "Walk";
         private const string DraftClip = "DraftIdle";
         private const string DraftWalkClip = "DraftWalk";
-        private const string MeleeIdleClip = "MeleeIdle";
-        private const string MeleeSwingClip = "MeleeSwing";
         private const int ShootTicks = 21;
         private static readonly ThingDef Uniform = DefDatabase<ThingDef>.GetNamedSilentFail("Shiroko_uniform");
         private static readonly SpineSkeletonDef LegacyIdleRig = DefDatabase<SpineSkeletonDef>.GetNamedSilentFail("BASA_ShirokoIdle");
@@ -453,16 +451,10 @@ namespace BlueArchive.SpineAnimation
         private static bool UpdateMeleePose(Pawn pawn, WearerState state, ThingWithComps equipment, bool moving, int tick)
         {
             CompSkeletonPawn body = state.Body;
-            float elapsed = (uint)(tick - state.LastMeleeTick) / 60f;
-            bool swinging = state.LastMeleeItem == equipment
-                && body.TryGetAnimationDuration(MeleeSwingClip, out float duration) && elapsed < duration;
-            if (!swinging)
-            {
-                state.LastMeleeItem = null;
-            }
             bool inMeleeStance = pawn.stances?.curStance is Stance_Busy { verb: { IsMeleeAttack: true } };
-            if (!swinging && (moving || (!pawn.Drafted && !inMeleeStance)
-                || (!inMeleeStance && (pawn.stances?.FullBodyBusy == true || pawn.Drawer.renderer.CurAnimation != null))))
+            bool canGuard = !moving && (inMeleeStance || (pawn.Drafted
+                && pawn.stances?.FullBodyBusy != true && pawn.Drawer.renderer.CurAnimation == null));
+            if (!canGuard && state.LastMeleeItem != equipment)
             {
                 return false;
             }
@@ -477,10 +469,13 @@ namespace BlueArchive.SpineAnimation
                 return false;
             }
 
-            if (swinging)
+            string swingClip = state.MeleeWeapon.MeleeSwingClip;
+            float elapsed = (uint)(tick - state.LastMeleeTick) / 60f;
+            if (state.LastMeleeItem == equipment
+                && body.TryGetAnimationDuration(swingClip, out float duration) && elapsed < duration)
             {
-                bool start = body.CurrentAnimation != MeleeSwingClip || state.AppliedMeleeTick != state.LastMeleeTick;
-                if (start && !body.SetAnimation(0, MeleeSwingClip, false, 0f))
+                bool start = body.CurrentAnimation != swingClip || state.AppliedMeleeTick != state.LastMeleeTick;
+                if (start && !body.SetAnimation(0, swingClip, false, 0f))
                 {
                     return false;
                 }
@@ -491,9 +486,13 @@ namespace BlueArchive.SpineAnimation
                 }
                 state.AppliedMeleeTick = state.LastMeleeTick;
             }
-            else if (!PlayClip(body, MeleeIdleClip, 0f))
+            else
             {
-                return false;
+                state.LastMeleeItem = null;
+                if (!canGuard || !PlayClip(body, state.MeleeWeapon.MeleeIdleClip, 0f))
+                {
+                    return false;
+                }
             }
 
             // The same three-quarter clip is present in all facing assets.

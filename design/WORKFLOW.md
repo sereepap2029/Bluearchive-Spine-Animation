@@ -1,6 +1,13 @@
 # Character sprite design workflow
 
-Use this workflow when designing another cosplay pawn for Blue Archive Spine Animation. Shiroko’s [production rig](Shiroko/build/) is the current build example. The approved sprite and review clips are kept locally beside the [Kal’tsit motion reference](<Kal'tsit/references/Kal'tsit.webm>).
+Use this workflow for new designs and animations on both new and existing characters in Blue Archive Spine Animation. Shiroko’s [production rig](Shiroko/build/) is the current build example. The approved sprite and review clips are kept locally beside the [Kal’tsit motion reference](<Kal'tsit/references/Kal'tsit.webm>).
+
+## Preview and approval required before implementation
+
+1. Create a versioned still for every new design and a playable MP4 for every new animation. Keep editable work in the character's `working/` folder and review files in `previews/`.
+2. Show the preview to the user in chat and **wait for explicit approval of that version**. Approval of a character design does not cover later animations.
+3. If the user requests revisions, preserve the previous preview, show the revised version, and wait for approval again.
+4. After approval, record the approved filename in the character's README and implement only that version. Until then, leave production code, `build/` exports, and installed game files unchanged.
 
 ## 1. Set up the character folder
 
@@ -84,7 +91,7 @@ Restart RimWorld and check the size and foot placement during idle and walk at n
 - Use the MIS Framework suppression pattern when the Spine sprite supplies its own face. With `nals.facialanimation` active, suppress both the NL face nodes from `DrawFaceGraphicsComp.CompRenderNodes` and the draw decision from `FAHelper.ShouldDrawPawn`. Resolve the hooks conditionally so the same mod build works with and without NL. [Shiroko’s compatibility patch](../Source/FacialAnimationCompatibility.cs)
 - Suppress NL only while the character's own Spine rig is attached to that pawn. Check that the Spine face and blink draw cleanly and that removing the uniform restores NL facial rendering. Check an unrelated pawn while the rig is attached to confirm the scope.
 
-## 7. Integrate after the user asks to apply it
+## 7. Integrate only after the user approves the preview
 
 Use the existing apparel definition as the trigger. Attach one body rig while the uniform is worn and select its approved clips as the pawn changes state. After approval, promote changed exports to the character's `build/` directory. With Shiroko, run `node Source/PackDraft.cjs --promote` from the mod root when the local approved combat exports change. The script combines the regular and combat clips and strips preview-only skins and attachment keys. [Promotion script](../Source/PackDraft.cjs)
 
@@ -137,6 +144,13 @@ To regenerate Shiroko's previews from the local working files, run `node design/
 Core melee sprites have the handle on the left and the tip on the right. RimWorld uses `equippedAngleOffset` for its own draw pose. Treating that value as the sprite's orientation turned the approved 21° guard into a −44° blade angle on a sword with a −65° offset. Fit the weapon along the horizontal centerline of its visible bounds, with the grip at 18% and the second anchor at 82%. Let `melee-grip` and `melee-length` set the direction throughout the guard, strike, and recovery. Mirror the entire pose together.
 
 After rebuilding the DLL, run the [local melee angle check](Shiroko/working/melee-angle/check-melee.ps1). It passes a horizontal test texture through the installed weapon adapter with offsets of −65°, −25°, and 0°. Check that the handle stays in the fist and the blade follows the length guide on every frame. A preview prop alone skips the equipped weapon adapter and can hide this error.
+
+### Two-handed melee
+
+1. **Use the approved v2 guard and swing.** The near hand grips just below the crossguard. The far hand grips nearer the pommel. Keep both hands on the same rigid hilt while the sleeves follow the wrists. The far sleeve stays behind the torso and both sets of fingers draw over the handle. The near sleeve passes in front of the scarf during extension. [Approved preview](Shiroko/previews/animation/shiroko-two-handed-melee-v2.mp4) · [Motion reference](<../references/twohand/2026-12-28 11-21-51.mp4>)
+2. **Keep the lead leg straight.** The first preview bent the front knee and retained wrist and torso weights on the leg. In v2 the lead leg follows the straight hip-to-ankle line, with the calf centered on the shin. Keep the front shoe and rear toe planted as the rear heel rises. Check the knee in guard, extension, and recovery on both sides. [Editable v2 rig](Shiroko/working/twohand-review-v2/guard.cjs)
+3. **Fit the actual weapon to both fists.** Shiroko uses the two-handed clips for the long weapons listed in the [README](../README.md) and melee weapons tagged `LongSword`, `Spear`, `TwoHanded`, or `TwoHandedMelee`. Other melee items keep the one-handed clips. For horizontal weapon art, the primary grip sits at 17% of the visible width and the support grip sits 73/788 of that width closer to the pommel. Fit those points to `twohand-grip` and its child `twohand-support-grip`. The animated grip supplies the entire rotation. [Weapon selection and fitting](../Source/ShirokoDraftWeapon.cs)
+4. **Promote and verify.** Regenerate the local review with `node design/Shiroko/working/twohand-review-v2/guard.cjs` and `pwsh -File design/Shiroko/working/twohand-review-v2/render.ps1` when needed. Promotion requires both approved melee exports. Run `node Source/PackDraft.cjs --promote`, then `pwsh -File Source/Build.ps1`. The packer removes the prop and splits the 60 Hz timeline at frame 110 into `TwoHandedMeleeIdle` and `TwoHandedMeleeSwing`, ending at frame 216. Run the [local installed-rig check](Shiroko/working/twohand-review-v2/check-installed.ps1). Compare the v2 body and grip positions, switch between a knife, longsword, spear and gun, then check the actual equipped art in RimWorld. West mirrors east. Test north and south after facing each horizontal direction.
 
 ## 9. Design, review, and integrate Aim and Shoot
 

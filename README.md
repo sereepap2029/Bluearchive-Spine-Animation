@@ -1,6 +1,6 @@
 # Blue Archive Spine Animation
 
-Blue Archive Spine Animation is a **RimWorld 1.7** mod that gives human pawns wearing Shiroko’s regular Abydos uniform a Spine 4.2 sprite on the map. It includes idle, walk, drafted ranged carry, aim, firing recoil, and one-handed melee idle and swing.
+Blue Archive Spine Animation is a **RimWorld 1.7** mod that gives human pawns wearing Shiroko’s regular Abydos uniform a Spine 4.2 sprite on the map. It includes idle, walk, drafted ranged carry, aim, firing recoil, and one-handed and two-handed melee guards and swings.
 
 ## Requirements
 
@@ -19,7 +19,7 @@ Blue Archive Spine Animation is a **RimWorld 1.7** mod that gives human pawns we
 
 The uniform uses one Spine render node for the supported poses. Unsupported draws can leave the pawn sprite blank while the uniform is worn. Removing the uniform restores the pawn’s usual appearance. The mod also supports NL Facial Animation when it is enabled.
 
-Draft a pawn carrying a melee weapon to see the one-handed guard while standing still. When the pawn attacks, Shiroko strikes with the equipped weapon and returns to guard. West mirrors the east animation. North and south reuse the last east or west facing.
+Draft a uniform wearer and stop to see the melee guard. Longswords, spears, breach axes, warhammers, psyfocus staves, monoswords, plasmaswords, and zeushammers use the two-handed shoulder guard. Other melee weapons use one hand unless they have a supported two-handed tag. Shiroko strikes with the equipped weapon and returns to guard. West mirrors east. North and south reuse the last east or west facing.
 
 ## Build from source
 

@@ -1,7 +1,5 @@
-const approvedHash = "shiroko-melee-review-v5";
 const freeHandRegion = "review-far-fingers";
 const guardEnd = 110;
-const recoveryEnd = 182;
 const ticksPerSecond = 60;
 
 const seconds = frames => Number((frames / ticksPerSecond).toFixed(6));
@@ -29,22 +27,29 @@ function segment(timeline, start, end) {
   return {bones: keyframes, slots};
 }
 
-function prepareMelee(review) {
+function prepareMelee(review, twoHanded = false) {
+  const approvedHash = twoHanded ? "twohand-study-v2" : "shiroko-melee-review-v5";
+  const clip = twoHanded ? "TwoHandedMelee" : "Melee";
   const timeline = review.animations.HoldAndStrikeReview;
-  if (review.skeleton.hash !== approvedHash || !timeline
-      || !review.slots.some(({name}) => name === "review-sword")) {
-    throw new Error("The approved Shiroko v5 melee review rig is required.");
+  const prop = review.slots.find(({name}) => name === "review-sword");
+  if (review.skeleton.hash !== approvedHash || !timeline || !prop) {
+    throw new Error(`The approved ${approvedHash} review rig is required.`);
   }
 
   // The approved prop is a preview only. The empty slot takes the equipped weapon in game.
-  const prop = review.slots.find(({name}) => name === "review-sword");
   delete prop.attachment;
-  const attachments = review.skins[0].attachments;
-  delete attachments[prop.name];
-  review.bones.push({name: "length", parent: prop.bone, x: 440});
+  delete review.skins[0].attachments[prop.name];
+  if (twoHanded) {
+    const support = review.bones.find(bone => bone.name === "support-grip");
+    if (support?.parent !== prop.bone || support.x !== -73 || (support.y ?? 0) !== 0) {
+      throw new Error("The two-handed grip must match the approved hilt spacing.");
+    }
+  } else {
+    review.bones.push({name: "length", parent: prop.bone, x: 440});
+  }
   review.animations = {
-    MeleeIdle: segment(timeline, 0, guardEnd),
-    MeleeSwing: segment(timeline, guardEnd, recoveryEnd)
+    [clip + "Idle"]: segment(timeline, 0, guardEnd),
+    [clip + "Swing"]: segment(timeline, guardEnd, twoHanded ? 216 : 182)
   };
   return review;
 }
@@ -63,4 +68,4 @@ function rigidSatchel(melee) {
   return {...bag, vertices};
 }
 
-module.exports = {approvedHash, freeHandRegion, prepareMelee, rigidSatchel};
+module.exports = {freeHandRegion, prepareMelee, rigidSatchel};

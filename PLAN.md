@@ -58,6 +58,8 @@ Test on a map with the add-on, Harmony, SpriteEvo, and the cosplay mod enabled. 
 | --- | --- |
 | Pawn puts on `Shiroko_uniform` | Shiroko's idle appears on that pawn on the map and loops cleanly. |
 | Pawn walks and stops | The Spine walk plays while moving and blends back to idle. |
+| Drafted uniform wearer switches from a knife to a longsword | The guard and swing change from one hand to two. Both hands follow the hilt and the lead leg stays straight in the two-handed stance. |
+| Melee wearer faces west, then north or south | West mirrors east, and north and south keep the last horizontal facing through the strike and recovery. |
 | Pawn changes to north or south | The walk and idle reuse the last east or west facing. |
 | Drafted pawn with a ranged weapon stops | The drafted hold faces the pawn's actual direction, with west mirrored from east. The equipped graphic follows the two hand anchors. |
 | Drafted pawn with a ranged weapon moves | The drafted walk keeps the equipped graphic in both hands, then blends back to the drafted idle when the pawn stops. |
