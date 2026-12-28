@@ -6,6 +6,7 @@
     <binarySkeleton>false</binarySkeleton>
     <straightAlphaInput>true</straightAlphaInput>
     <scale>0.00125</scale>
+    <defaultMix>0.12</defaultMix>
   </SpriteEvo.SpineAssetDef>
 
   <SpriteEvo.SpineAssetDef ParentName="BASA_ShirokoDraftAssetBase">
@@ -37,7 +38,7 @@
     </facingAssets>
     <properties>
       <skin>default</skin>
-      <idleAnimation>DraftIdle</idleAnimation>
+      <idleAnimation>Idle</idleAnimation>
       <loop>true</loop>
     </properties>
     <meshRender>
@@ -49,7 +50,7 @@
     </meshRender>
     <pawnRender>
       <workerClass>BlueArchive.SpineAnimation.ShirokoIdleWorker</workerClass>
-      <skipNodes>Body, Head, Hair, Apparel, HeadBase, Beard, HeadTattoo</skipNodes>
+      <skipNodes>AllVanilla</skipNodes>
     </pawnRender>
   </SpriteEvo.SpineSkeletonDef>
 
@@ -58,5 +59,6 @@
     <weapon>White_fang</weapon>
     <grip>(0.283203125, 0.58203125)</grip>
     <support>(0.630859375, 0.548828125)</support>
+    <muzzle>(0.9423828125, 0.4990234375)</muzzle>
   </BlueArchive.SpineAnimation.ShirokoWeaponGripDef>
 </Defs>

@@ -14,10 +14,12 @@ namespace BlueArchive.SpineAnimation
         public ThingDef weapon;
         public Vector2 grip;
         public Vector2 support;
+        public Vector2 muzzle;
     }
 
     internal sealed class ShirokoDraftWeapon
     {
+        internal const string MuzzleBone = "weapon-tip";
         private const string WeaponSlot = "held-weapon";
         private static readonly float[] QuadUVs = { 0, 0, 1, 0, 1, 1, 0, 1 };
         private static readonly int[] FrontTriangles = { 0, 3, 1, 1, 3, 2 };
@@ -33,6 +35,8 @@ namespace BlueArchive.SpineAnimation
         private readonly Color color;
         private readonly Vector2 grip;
         private readonly Vector2 support;
+        private Vector2 aimSupport;
+        private Vector2 muzzle = new(0.97f, 0.5f);
         private readonly ConditionalWeakTable<Skeleton, MeshAttachment> attachments = new();
         private volatile bool fitted;
 
@@ -41,6 +45,7 @@ namespace BlueArchive.SpineAnimation
             this.color = color;
             this.grip = grip;
             this.support = support;
+            aimSupport = support;
             // Borrow RimWorld's texture. The attachment owns no Unity texture or material.
             var page = new AtlasPage
             {
@@ -51,11 +56,15 @@ namespace BlueArchive.SpineAnimation
             region = new AtlasRegion
             {
                 page = page, width = texture.width, height = texture.height,
-                originalWidth = texture.width, originalHeight = texture.height, u2 = 1, v2 = 1
+                // Reverse the equipped texture's V direction while keeping the fit in image coordinates.
+                originalWidth = texture.width, originalHeight = texture.height, u2 = 1, v = 1, v2 = 0
             };
         }
 
         internal bool Fitted => fitted;
+
+        internal float GripAxisAngle => Mathf.Atan2(
+            (grip.y - aimSupport.y) * region.height, (aimSupport.x - grip.x) * region.width) * Mathf.Rad2Deg;
 
         internal static ShirokoDraftWeapon TryCreate(ThingWithComps weapon)
         {
@@ -81,27 +90,45 @@ namespace BlueArchive.SpineAnimation
             {
                 if (profile.weapon == weapon.def && (profile.support - profile.grip).sqrMagnitude > 0.0001f)
                 {
-                    return new ShirokoDraftWeapon(texture, material.color, profile.grip, profile.support);
+                    return new ShirokoDraftWeapon(texture, material.color, profile.grip, profile.support)
+                    {
+                        muzzle = profile.muzzle.x > profile.support.x && profile.muzzle.x <= 1f
+                            && profile.muzzle.y >= 0f && profile.muzzle.y <= 1f
+                            ? profile.muzzle : BoundsCache.GetValue(texture, FindBounds).Muzzle
+                    };
                 }
             }
 
             TextureBounds bounds = BoundsCache.GetValue(texture, FindBounds);
-            return new ShirokoDraftWeapon(texture, material.color,
-                bounds.Sample(0.34f, 0.61f), bounds.Sample(0.69f, 0.51f));
+            var result = new ShirokoDraftWeapon(texture, material.color,
+                bounds.Sample(0.34f, 0.61f), bounds.Sample(0.69f, 0.51f)) { muzzle = bounds.Muzzle };
+            // Estimate the hand span from the receiver height on long sprites so their muzzle can extend past the hands.
+            float aspect = bounds.Aspect(texture);
+            if (aspect > 3.5f)
+            {
+                float receiverSpan = Mathf.Max(0.12f, 0.35f * 3.5f / aspect);
+                result.aimSupport = bounds.Sample(0.34f + receiverSpan, 0.51f);
+            }
+            return result;
         }
 
         internal void Apply(ISkeletonPose pose)
         {
-            if (!RuntimeSkeleton.DeclaringType.IsInstanceOfType(pose))
-            {
-                fitted = false;
-                return;
-            }
+            Fit(GetSkeleton(pose), false);
+        }
 
-            var skeleton = RuntimeSkeleton.GetValue(pose) as Skeleton;
-            Slot slot = skeleton?.FindSlot(WeaponSlot);
-            Bone main = skeleton?.FindBone("draft-grip");
-            Bone fore = skeleton?.FindBone("draft-support");
+        internal static Skeleton GetSkeleton(ISkeletonPose pose)
+            => RuntimeSkeleton?.DeclaringType.IsInstanceOfType(pose) == true
+                ? RuntimeSkeleton.GetValue(pose) as Skeleton : null;
+
+        internal void Fit(Skeleton skeleton, bool aiming)
+        {
+            Slot sideSlot = skeleton?.FindSlot(WeaponSlot);
+            Slot frontSlot = skeleton?.FindSlot("front-carry-held-weapon");
+            bool frontCarry = !aiming && frontSlot != null;
+            Slot slot = frontCarry ? frontSlot : sideSlot;
+            Bone main = skeleton?.FindBone(aiming ? "weapon-grip" : frontCarry ? "front-carry-draft-grip" : "draft-grip");
+            Bone fore = skeleton?.FindBone(aiming ? "weapon-support" : frontCarry ? "front-carry-draft-support" : "draft-support");
             if (slot == null || main == null || fore == null)
             {
                 fitted = false;
@@ -113,17 +140,46 @@ namespace BlueArchive.SpineAnimation
             var gripTarget = new Vector2(gripX, gripY);
             var supportTarget = new Vector2(supportX, supportY);
             MeshAttachment mesh = attachments.GetValue(skeleton, CreateMesh);
-            bool rear = supportX < gripX;
-            fitted = FitQuad(mesh.Vertices, region.width, region.height, grip, support, gripTarget, supportTarget, rear);
+            Slot otherSlot = frontCarry ? sideSlot : frontSlot;
+            if (otherSlot?.Attachment == mesh)
+            {
+                otherSlot.Attachment = null;
+            }
+            bool rear = !aiming && supportX < gripX;
+            fitted = FitQuad(mesh.Vertices, region.width, region.height, grip, aiming ? aimSupport : support,
+                gripTarget, supportTarget, rear);
             if (fitted)
             {
                 mesh.Triangles = rear ? RearTriangles : FrontTriangles;
                 slot.Attachment = mesh;
+                if (aiming)
+                {
+                    PlaceMuzzle(skeleton.FindBone(MuzzleBone), slot.Bone, mesh.Vertices);
+                }
             }
             else if (slot.Attachment == mesh)
             {
                 slot.Attachment = null;
             }
+        }
+
+        private void PlaceMuzzle(Bone tip, Bone attachmentBone, float[] vertices)
+        {
+            if (tip?.Parent == null)
+            {
+                return;
+            }
+
+            float x = vertices[0] + muzzle.x * (vertices[2] - vertices[0]) + muzzle.y * (vertices[6] - vertices[0]);
+            float y = vertices[1] + muzzle.x * (vertices[3] - vertices[1]) + muzzle.y * (vertices[7] - vertices[1]);
+            if (tip.Parent != attachmentBone)
+            {
+                attachmentBone.LocalToWorld(x, y, out float worldX, out float worldY);
+                tip.Parent.WorldToLocal(worldX, worldY, out x, out y);
+            }
+            tip.X = x;
+            tip.Y = y;
+            tip.UpdateWorldTransform();
         }
 
         private MeshAttachment CreateMesh(Skeleton _)
@@ -167,8 +223,14 @@ namespace BlueArchive.SpineAnimation
         private sealed class TextureBounds
         {
             private readonly Rect rect;
-            internal TextureBounds(Rect rect) => this.rect = rect;
+            internal readonly Vector2 Muzzle;
+            internal TextureBounds(Rect rect, Vector2 muzzle)
+            {
+                this.rect = rect;
+                Muzzle = muzzle;
+            }
             internal Vector2 Sample(float x, float y) => new(rect.x + x * rect.width, rect.y + y * rect.height);
+            internal float Aspect(Texture2D texture) => rect.width * texture.width / (rect.height * texture.height);
         }
 
         private static TextureBounds FindBounds(Texture2D texture)
@@ -196,8 +258,24 @@ namespace BlueArchive.SpineAnimation
 
                     if (right > left && bottom > top)
                     {
+                        int muzzleTop = bottom, muzzleBottom = top;
+                        int edgeStart = Math.Max(left, right - Math.Max(1, (right - left) / 80));
+                        for (int y = top; y <= bottom; y++)
+                        {
+                            int row = (height - 1 - y) * width;
+                            for (int x = edgeStart; x <= right; x++)
+                            {
+                                if (pixels[row + x].a >= 48)
+                                {
+                                    muzzleTop = Math.Min(muzzleTop, y);
+                                    muzzleBottom = Math.Max(muzzleBottom, y);
+                                    break;
+                                }
+                            }
+                        }
                         return new TextureBounds(new Rect(left / (float)width, top / (float)height,
-                            (right - left + 1f) / width, (bottom - top + 1f) / height));
+                            (right - left + 1f) / width, (bottom - top + 1f) / height),
+                            new Vector2((right + 0.5f) / width, (muzzleTop + muzzleBottom + 1f) / (2f * height)));
                     }
                 }
                 catch (InvalidOperationException)
@@ -210,7 +288,7 @@ namespace BlueArchive.SpineAnimation
                 }
             }
 
-            return new TextureBounds(new Rect(0, 0, 1, 1));
+            return new TextureBounds(new Rect(0, 0, 1, 1), new Vector2(0.97f, 0.5f));
         }
     }
 }

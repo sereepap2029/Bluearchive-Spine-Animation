@@ -41,16 +41,16 @@ This project root is the installed mod folder. [`About/About.xml`](About/About.x
 
 Shiroko's regular uniform is the equipment trigger. The cosplay mod defines `Shiroko_uniform` in `Defs/ThingDef/Apparel.xml` and `Shiroko_headgear` separately in `Defs/ThingDef/Headgear.xml`.
 
-- Equipping `Shiroko_uniform` makes an eligible pawn play the approved 2.8-second idle or the 0.7-second walk on the map. Headgear and weapons are optional. The adapter blends between the clips when the pawn starts and stops. SpriteEvo mirrors the mesh for west and retains the last east or west facing when the pawn turns north or south. [Production idle and walk rig](design/Shiroko/build/shiroko.spine.json)
-- A drafted uniform wearer who stands still with a ranged weapon uses the approved drafted hold. South and north use their own rigs, and west mirrors east. The equipped graphic fits between the two hand anchors in the correct draw order. White Fang 465 has calibrated source anchors. [Production drafted-hold rigs](design/Shiroko/build/Draft/)
-- The [SpriteEvo definition](1.7/Defs/ShirokoIdle.xml) replaces the pawn's body, head, hair, and worn graphics for these draws. The worker uses ordinary rendering during downed or busy states, active RimWorld animations, and portrait draws.
-- Apparel changes and map spawns update eligibility. Removing the uniform or despawning restores the default body channel if Shiroko owns it. Existing SpriteEvo body or head rigs take priority.
+- Equipping `Shiroko_uniform` makes an eligible pawn play the approved 2.8-second idle or the 0.7-second walk on the map. Headgear and weapons are optional. The adapter blends between the clips when the pawn starts and stops. SpriteEvo mirrors the mesh for west, and the adapter retains the last east or west facing when the pawn turns north or south. [Production idle and walk source](design/Shiroko/build/shiroko.spine.json)
+- A drafted uniform wearer equipped with a ranged weapon plays the approved drafted walk while moving and returns to the drafted idle with a brief ear flick when stopped. South and north use their own facing assets, and west mirrors east. The equipped graphic fits between the two hand anchors in both clips. White Fang 465 has calibrated source anchors. [Production uniform rig assets](design/Shiroko/build/Draft/)
+- Carry, aim, and recoil use the same uniform render node as idle and walk. The game target angle drives the gun and both arms. The north aim draws the gun behind the body, and the projectile's visual path starts at the fitted muzzle. [Uniform rig definition](1.7/Defs/ShirokoDraftIdle.xml) · [Projectile rendering](Source/ShirokoProjectileVisual.cs)
+- Apparel changes and map spawns update eligibility. RimWorld's draw-list rebuild filters out the original character model while the uniform is worn. A draw without a supported pose can be blank. Removing the uniform restores the pawn's usual appearance. [Map rendering](Source/ShirokoMapRendering.cs)
 - If NL Facial Animation is enabled, the [compatibility patch](Source/FacialAnimationCompatibility.cs) suppresses its face nodes and draw check while Shiroko's rig is attached to a uniform wearer. Removing the uniform rebuilds normal graphics and lets NL draw again.
 - The build script rebuilds the DLL from PowerShell 7.6 using the installed game and Workshop assemblies, then copies the approved Spine files into `1.7/Assets/Spine/Shiroko/`. [Build script](Source/Build.ps1)
 
 ## In-game verification
 
-Test on a map with the add-on, Harmony, SpriteEvo, and the cosplay mod enabled. Equip a human pawn with the Shiroko uniform and watch the idle. Walk west and then north, stop, and check the left-facing pose and the transition back to idle. Walk east and then south to check the right-facing equivalent. Equip White Fang 465, draft the pawn, and stop facing each of the four directions. Check that the gun follows both hands, draws behind the body from the back, and appears once. Swap to another ranged weapon, then undraft and remove the uniform.
+Test on a map with the add-on, Harmony, SpriteEvo, and the cosplay mod enabled. Equip a human pawn with the Shiroko uniform and watch the idle. Walk west and then north, stop, and check the left-facing pose and the transition back to idle. Walk east and then south to check the right-facing equivalent. Equip White Fang 465, draft the pawn, and walk and stop in each of the four directions. Check that the gun follows both hands in both clips, draws behind the body from the back, and appears once. Watch one full drafted idle cycle after stopping to see the ear flick. Swap to another ranged weapon, then undraft and remove the uniform.
 
 ## Pilot acceptance checks
 
@@ -60,9 +60,10 @@ Test on a map with the add-on, Harmony, SpriteEvo, and the cosplay mod enabled. 
 | Pawn walks and stops | The Spine walk plays while moving and blends back to idle. |
 | Pawn changes to north or south | The walk and idle reuse the last east or west facing. |
 | Drafted pawn with a ranged weapon stops | The drafted hold faces the pawn's actual direction, with west mirrored from east. The equipped graphic follows the two hand anchors. |
+| Drafted pawn with a ranged weapon moves | The drafted walk keeps the equipped graphic in both hands, then blends back to the drafted idle when the pawn stops. |
 | Pawn drops, removes or replaces the uniform | The add-on's animation ends as soon as the apparel changes. |
 | Pawn wears only `Shiroko_headgear`, or wears unrelated apparel | The pawn keeps its normal rendering. |
 | Existing save loads with the uniform already worn | The animation activates when the pawn loads onto the map. |
 | Two pawns both wear the uniform | Each pawn has its own playback state, and removing one uniform affects only its wearer. |
-| Pawn turns, goes down or dies | Rendering stays aligned or returns to the normal pawn or corpse appearance where the rig is unsuitable. |
-| A matching rig fails to load, or another mod owns the body channel | The pawn remains visible and the add-on respects the existing rendering. |
+| Pawn aims and shoots | The gun and both arms follow the target angle. Recoil plays per shot, and the projectile graphic leaves the muzzle. |
+| Pawn enters a state without a supported pose | The character model can be blank while the uniform is worn. |

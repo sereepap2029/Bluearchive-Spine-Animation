@@ -31,6 +31,9 @@ $referenceDirectory = Join-Path $PSHOME 'ref'
 $references = @(
     (Join-Path $referenceDirectory 'System.Runtime.dll')
     (Join-Path $referenceDirectory 'System.Collections.dll')
+    (Join-Path $referenceDirectory 'System.Linq.Expressions.dll')
+    (Join-Path $referenceDirectory 'System.Reflection.Emit.ILGeneration.dll')
+    (Join-Path $referenceDirectory 'System.Reflection.Primitives.dll')
     (Join-Path $referenceDirectory 'netstandard.dll')
     (Join-Path $RimWorldRoot 'Assembly-CSharp.dll')
     (Join-Path $RimWorldRoot 'UnityStubs.dll')

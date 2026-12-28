@@ -1,6 +1,6 @@
 # Blue Archive Spine Animation
 
-Blue Archive Spine Animation is a **RimWorld 1.7** mod that gives human pawns wearing Shiroko’s regular Abydos uniform a Spine 4.2 sprite on the map. It includes idle, walk, and drafted weapon-holding animations. The drafted hold supports all four facings and fits the pawn’s equipped ranged weapon to Shiroko’s hands.
+Blue Archive Spine Animation is a **RimWorld 1.7** mod that gives human pawns wearing Shiroko’s regular Abydos uniform a Spine 4.2 sprite on the map. It includes idle, walk, drafted idle, drafted walk, aim, and shoot. The combat animations support all four facings and fit the pawn’s equipped ranged weapon to Shiroko’s hands.
 
 ## Requirements
 
@@ -14,9 +14,10 @@ Blue Archive Spine Animation is a **RimWorld 1.7** mod that gives human pawns we
 1. Clone or extract this repository into `RimWorld/Mods/Bluearchive-Spine-Animation/`. The mod folder should contain `About/About.xml`, `LoadFolders.xml`, and `1.7/`. The checkout includes the compiled DLL and Spine assets for direct installation.
 2. In RimWorld’s Mods menu, enable the three dependencies and **Blue Archive Spine Animation**. Load this mod after its dependencies, then restart the game.
 3. Equip a human pawn with the **Shiroko uniform** (`Shiroko_uniform`) from the cosplay mod. The sprite idles when standing still and plays the walk animation while moving. Headgear is optional.
-4. Equip a ranged weapon, draft the pawn, and stop moving to see the drafted hold. **White Fang 465** has a calibrated fit. Other ranged weapons use an automatic fit.
+4. Equip a ranged weapon and draft the pawn. Shiroko carries the weapon in both hands while walking and switches to the drafted idle with a brief ear flick when she stops. **White Fang 465** has a calibrated fit. Other ranged weapons use an automatic fit.
+5. When Shiroko aims, the equipped weapon and both arms track RimWorld’s target angle. Each successful shot plays recoil before she settles back into aim. The north-facing sprite draws over the weapon, so part of a long barrel can show above her head.
 
-Removing the uniform restores the pawn’s usual appearance. The mod also supports NL Facial Animation when it is enabled.
+The uniform uses one Spine render node for the supported poses. Unsupported draws can leave the pawn sprite blank while the uniform is worn. Removing the uniform restores the pawn’s usual appearance. The mod also supports NL Facial Animation when it is enabled.
 
 ## Build from source
 
