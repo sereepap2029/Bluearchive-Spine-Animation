@@ -64,11 +64,13 @@ namespace BlueArchive.SpineAnimation
 
         internal bool Fitted => fitted;
         private bool twoHanded;
-        internal string MeleeIdleClip => twoHanded ? "TwoHandedMeleeIdle" : "MeleeIdle";
-        internal string MeleeSwingClip => twoHanded ? "TwoHandedMeleeSwing" : "MeleeSwing";
+        internal string MeleeIdleClip => IdleFor(twoHanded);
+        internal string MeleeSwingClip => SwingFor(twoHanded);
+        internal static string IdleFor(bool twoHands) => twoHands ? "TwoHandedMeleeIdle" : "MeleeIdle";
+        internal static string SwingFor(bool twoHands) => twoHands ? "TwoHandedMeleeSwing" : "MeleeSwing";
 
         // RimWorld has no universal hand-count field. Keep this choice local to the outfit.
-        private static bool UsesTwoHands(ThingDef def)
+        internal static bool UsesTwoHands(ThingDef def)
         {
             if (def.defName is "MeleeWeapon_LongSword" or "MeleeWeapon_Spear" or "MeleeWeapon_BreachAxe"
                 or "MeleeWeapon_Warhammer" or "MeleeWeapon_PsyfocusStaff"
@@ -182,6 +184,13 @@ namespace BlueArchive.SpineAnimation
         internal static Skeleton GetSkeleton(ISkeletonPose pose)
             => RuntimeSkeleton?.DeclaringType.IsInstanceOfType(pose) == true
                 ? RuntimeSkeleton.GetValue(pose) as Skeleton : null;
+
+        internal static void ClearRangedSlots(Skeleton skeleton)
+        {
+            // Neither slot is keyed while aiming. A failed sidearm fit must not leave the old gun behind.
+            if (skeleton.FindSlot(WeaponSlot) is Slot side) side.Attachment = null;
+            if (skeleton.FindSlot("front-carry-held-weapon") is Slot front) front.Attachment = null;
+        }
 
         internal void Fit(Skeleton skeleton, bool aiming)
         {

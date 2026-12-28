@@ -37,13 +37,17 @@ namespace BlueArchive.SpineAnimation
         {
             Skeleton skeleton = ShirokoDraftWeapon.GetSkeleton(pose);
             Frame input = frame;
-            if (skeleton != null && input != null && rigs.GetValue(skeleton, rig => new Rig(rig)).Apply(input, weapon.GripAxisAngle))
+            if (skeleton != null && input != null
+                && rigs.GetValue(skeleton, rig => new Rig(rig)).Apply(input, weapon?.GripAxisAngle ?? 0f))
             {
-                weapon.Fit(skeleton, true);
+                if (weapon != null)
+                    weapon.Fit(skeleton, true);
+                else
+                    ShirokoDraftWeapon.ClearRangedSlots(skeleton);
             }
             else
             {
-                weapon.Fit(null, true);
+                weapon?.Fit(null, true);
             }
         }
 

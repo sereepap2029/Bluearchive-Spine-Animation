@@ -28,7 +28,6 @@ namespace BlueArchive.SpineAnimation
         private const string WalkClip = "Walk";
         private const string DraftClip = "DraftIdle";
         private const string DraftWalkClip = "DraftWalk";
-        private const int ShootTicks = 21;
         private static readonly ThingDef Uniform = DefDatabase<ThingDef>.GetNamedSilentFail("Shiroko_uniform");
         private static readonly SpineSkeletonDef LegacyIdleRig = DefDatabase<SpineSkeletonDef>.GetNamedSilentFail("BASA_ShirokoIdle");
         private static readonly SpineSkeletonDef UniformRig = DefDatabase<SpineSkeletonDef>.GetNamedSilentFail("BASA_ShirokoDraftIdle");
@@ -54,19 +53,17 @@ namespace BlueArchive.SpineAnimation
             public ThingWithComps DraftedItem;
             public ShirokoDraftWeapon DraftWeapon;
             public ShirokoDraftWeapon AppliedDraftWeapon;
-            public bool AppliedAimPose;
+            public ShirokoAimPose AppliedAimPose;
             public ShirokoAimPose AimPose;
             public ThingWithComps LastAimItem;
             public float LastAimAngle;
-            public ThingWithComps LastShotItem;
-            public int LastShotTick;
+            public readonly ShirokoRangedAttack RangedAttack = new();
+            public int LastRangedFitTick;
             public ThingWithComps MeleeItem;
             public ShirokoDraftWeapon MeleeWeapon;
             public ShirokoDraftWeapon AppliedMeleeWeapon;
-            public ThingWithComps LastMeleeItem;
-            public int LastMeleeTick;
-            public int SampledMeleeTick;
-            public int AppliedMeleeTick;
+            public readonly ShirokoMeleeAttack MeleeAttack = new();
+            public int LastMeleeFitTick;
         }
 
         static ShirokoIdle()
@@ -130,12 +127,17 @@ namespace BlueArchive.SpineAnimation
             state.Draw = CombatDraw.None;
             state.Visible = false;
             state.AppliedDraftWeapon = null;
-            state.AppliedAimPose = false;
+            state.AppliedAimPose = null;
             state.AimClipsUnavailable = false;
             state.LastAimItem = null;
-            state.LastShotItem = null;
+            state.RangedAttack.Clear();
+            state.DraftedItem = null;
+            state.DraftWeapon = null;
+            state.AimPose = null;
             state.AppliedMeleeWeapon = null;
-            state.LastMeleeItem = null;
+            state.MeleeAttack.Clear();
+            state.MeleeItem = null;
+            state.MeleeWeapon = null;
         }
 
         private static bool TryGetWearer(Pawn pawn, out WearerState state)
@@ -170,17 +172,13 @@ namespace BlueArchive.SpineAnimation
             return pawn.equipment?.Primary;
         }
 
-        private static ThingWithComps RangedEquipment(Pawn pawn)
-            => VisibleEquipment(pawn) is { def: { IsRangedWeapon: true } } equipment ? equipment : null;
-
         private static ThingWithComps MeleeEquipment(Pawn pawn)
             => VisibleEquipment(pawn) is { def: { IsMeleeWeapon: true } } equipment ? equipment : null;
 
         private static Stance_Busy AimStance(Pawn pawn, ThingWithComps equipment)
         {
-            // RimWorld aims the equipped graphic at the focus target even when a mod supplies a different verb owner.
-            return equipment != null
-                && pawn.stances?.curStance is Stance_Busy { neverAimWeapon: false, focusTarg: { IsValid: true } } busy
+            return pawn.stances?.curStance is Stance_Busy { neverAimWeapon: false, focusTarg: { IsValid: true } } busy
+                && (equipment != null || busy.verb?.verbProps?.Ranged == true)
                 && busy.verb?.IsMeleeAttack != true
                 ? busy : null;
         }
@@ -191,7 +189,7 @@ namespace BlueArchive.SpineAnimation
 
         private static float AimAngle(Pawn pawn, Stance_Busy stance)
         {
-            float? overridden = pawn.CurrentEffectiveVerb?.AimAngleOverride;
+            float? overridden = (stance.verb ?? pawn.CurrentEffectiveVerb)?.AimAngleOverride;
             if (overridden.HasValue)
             {
                 return overridden.Value;
@@ -221,18 +219,12 @@ namespace BlueArchive.SpineAnimation
 
             angle = state.LastAimAngle;
             // Hold the last ranged pose through recoil when the shot briefly changes the pawn's stance.
-            return equipment != null && equipment == state.LastAimItem && IsShooting(state, equipment, tick)
+            return equipment != null && equipment == state.LastAimItem && state.RangedAttack.ShotTime(equipment, tick) >= 0f
                 && pawn.stances?.curStance is not Stance_Busy { verb: { IsMeleeAttack: true } };
         }
 
-        private static bool IsShooting(WearerState state, ThingWithComps equipment, int tick)
-            => state.LastShotItem == equipment && (uint)(tick - state.LastShotTick) < ShootTicks;
-
         private static bool HasRangedPose(WearerState state)
             => (state.Draw == CombatDraw.Carry || state.Aiming) && state.Body?.ActiveSkeletonDef == UniformRig;
-
-        private static bool HasAimedRig(Pawn pawn, WearerState state)
-            => state.Aiming && HasRangedPose(state) && RangedEquipment(pawn) == state.DraftedItem;
 
         private static void UpdateAimPose(Pawn pawn, CompSkeletonPawn body, WearerState state, float angle, int tick)
         {
@@ -245,13 +237,13 @@ namespace BlueArchive.SpineAnimation
                 body.SetFlipX(flip);
             }
 
-            float shotTime = IsShooting(state, state.DraftedItem, tick) ? (tick - state.LastShotTick) / 60f : -1f;
+            float shotTime = state.RangedAttack.ShotTime(state.DraftedItem, tick);
             bool poseChanged = state.AimPose.Update(ShirokoAimPose.LocalHeading(yaw, mirror), (tick % 72) / 60f, shotTime);
-            if (state.AppliedDraftWeapon != state.DraftWeapon || !state.AppliedAimPose)
+            if (state.AppliedAimPose != state.AimPose)
             {
                 body.SetPoseModifier(state.AimPose.Apply);
                 state.AppliedDraftWeapon = state.DraftWeapon;
-                state.AppliedAimPose = true;
+                state.AppliedAimPose = state.AimPose;
                 state.AppliedMeleeWeapon = null;
             }
             else if (poseChanged)
@@ -264,7 +256,8 @@ namespace BlueArchive.SpineAnimation
         {
             muzzle = default;
             if (equipment == null || !TryGetWearer(pawn, out WearerState state)
-                || !CanPose(pawn) || !HasAimedRig(pawn, state) || equipment != state.DraftedItem)
+                || !CanPose(pawn) || !state.Aiming || !HasRangedPose(state)
+                || equipment != state.DraftedItem || state.AppliedDraftWeapon == null)
             {
                 return false;
             }
@@ -343,7 +336,7 @@ namespace BlueArchive.SpineAnimation
             }
             state.LastSyncedRotation = null;
             state.AppliedDraftWeapon = null;
-            state.AppliedAimPose = false;
+            state.AppliedAimPose = null;
             state.AppliedMeleeWeapon = null;
             return true;
         }
@@ -368,24 +361,27 @@ namespace BlueArchive.SpineAnimation
 
             int tick = Find.TickManager.TicksGame;
             bool moving = pawn.pather?.MovingNow == true;
-            ThingWithComps melee = MeleeEquipment(pawn);
-            if (melee != null && UpdateMeleePose(pawn, state, melee, moving, tick))
+            ThingWithComps equipment = state.RangedAttack.Resolve(pawn, tick, out bool rangedAction);
+            bool meleeStance = false;
+            if (rangedAction)
             {
+                state.MeleeAttack.Clear();
+            }
+            else if (state.MeleeAttack.TryPlay(pawn, body, MeleeEquipment(pawn), moving, tick,
+                out ThingWithComps melee, out meleeStance))
+            {
+                ApplyMeleePose(pawn, state, melee, tick);
                 return true;
             }
-            if (melee != state.LastMeleeItem)
-            {
-                state.LastMeleeItem = null;
-            }
 
-            ThingWithComps equipment = RangedEquipment(pawn);
             float angle = 0f;
-            bool hasAim = !state.AimClipsUnavailable
+            bool hasAim = !state.AimClipsUnavailable && (equipment != null || rangedAction)
                 && TryResolveRangedAim(pawn, state, equipment, tick, out angle);
             bool canCarry = CanCarryRanged(pawn, equipment);
-            if ((hasAim || canCarry) && state.DraftedItem != equipment)
+            if ((hasAim || canCarry) && (state.DraftedItem != equipment || state.AimPose == null
+                || (equipment != null && state.DraftWeapon == null && (uint)(tick - state.LastRangedFitTick) >= 15)))
             {
-                FitWeapon(state, equipment);
+                FitWeapon(state, equipment, tick);
             }
 
             if (hasAim && state.AimPose != null)
@@ -405,7 +401,8 @@ namespace BlueArchive.SpineAnimation
             }
 
             bool drafted = canCarry && state.DraftWeapon != null;
-            if (!drafted && (pawn.stances?.FullBodyBusy == true || pawn.Drawer.renderer.CurAnimation != null))
+            if (!meleeStance && !rangedAction && !hasAim && !canCarry
+                && (pawn.stances?.FullBodyBusy == true || pawn.Drawer.renderer.CurAnimation != null))
             {
                 return false;
             }
@@ -432,11 +429,11 @@ namespace BlueArchive.SpineAnimation
             }
 
             ShirokoDraftWeapon weapon = drafted ? state.DraftWeapon : null;
-            if (state.AppliedDraftWeapon != weapon || state.AppliedAimPose || state.AppliedMeleeWeapon != null)
+            if (state.AppliedDraftWeapon != weapon || state.AppliedAimPose != null || state.AppliedMeleeWeapon != null)
             {
                 body.SetPoseModifier(drafted ? weapon.Apply : null);
                 state.AppliedDraftWeapon = weapon;
-                state.AppliedAimPose = false;
+                state.AppliedAimPose = null;
                 state.AppliedMeleeWeapon = null;
             }
             if (drafted)
@@ -448,51 +445,16 @@ namespace BlueArchive.SpineAnimation
             return true;
         }
 
-        private static bool UpdateMeleePose(Pawn pawn, WearerState state, ThingWithComps equipment, bool moving, int tick)
+        private static void ApplyMeleePose(Pawn pawn, WearerState state, ThingWithComps equipment, int tick)
         {
             CompSkeletonPawn body = state.Body;
-            bool inMeleeStance = pawn.stances?.curStance is Stance_Busy { verb: { IsMeleeAttack: true } };
-            bool canGuard = !moving && (inMeleeStance || (pawn.Drafted
-                && pawn.stances?.FullBodyBusy != true && pawn.Drawer.renderer.CurAnimation == null));
-            if (!canGuard && state.LastMeleeItem != equipment)
-            {
-                return false;
-            }
-
-            if (state.MeleeItem != equipment)
+            // A missing graphic must not hide the wearer. Retry a transient fit failure after the swap.
+            if (state.MeleeItem != equipment || (equipment != null && state.MeleeWeapon == null
+                && (uint)(tick - state.LastMeleeFitTick) >= 15))
             {
                 state.MeleeItem = equipment;
-                state.MeleeWeapon = TryFitWeapon(equipment, true);
-            }
-            if (state.MeleeWeapon == null)
-            {
-                return false;
-            }
-
-            string swingClip = state.MeleeWeapon.MeleeSwingClip;
-            float elapsed = (uint)(tick - state.LastMeleeTick) / 60f;
-            if (state.LastMeleeItem == equipment
-                && body.TryGetAnimationDuration(swingClip, out float duration) && elapsed < duration)
-            {
-                bool start = body.CurrentAnimation != swingClip || state.AppliedMeleeTick != state.LastMeleeTick;
-                if (start && !body.SetAnimation(0, swingClip, false, 0f))
-                {
-                    return false;
-                }
-                if (start || state.SampledMeleeTick != tick)
-                {
-                    body.SetTrackTime(0, elapsed);
-                    state.SampledMeleeTick = tick;
-                }
-                state.AppliedMeleeTick = state.LastMeleeTick;
-            }
-            else
-            {
-                state.LastMeleeItem = null;
-                if (!canGuard || !PlayClip(body, state.MeleeWeapon.MeleeIdleClip, 0f))
-                {
-                    return false;
-                }
+                state.MeleeWeapon = equipment == null ? null : TryFitWeapon(equipment, true);
+                state.LastMeleeFitTick = tick;
             }
 
             // The same three-quarter clip is present in all facing assets.
@@ -501,16 +463,15 @@ namespace BlueArchive.SpineAnimation
             {
                 body.SetFlipX(flip);
             }
-            if (state.AppliedMeleeWeapon != state.MeleeWeapon)
+            if (state.AppliedMeleeWeapon != state.MeleeWeapon || state.AppliedDraftWeapon != null || state.AppliedAimPose != null)
             {
-                body.SetPoseModifier(state.MeleeWeapon.ApplyMelee);
+                body.SetPoseModifier(state.MeleeWeapon == null ? null : state.MeleeWeapon.ApplyMelee);
                 state.AppliedMeleeWeapon = state.MeleeWeapon;
                 state.AppliedDraftWeapon = null;
-                state.AppliedAimPose = false;
+                state.AppliedAimPose = null;
             }
             ClearNativeAnimation(pawn);
             state.Draw = CombatDraw.Melee;
-            return true;
         }
 
         private static bool PlayClip(CompSkeletonPawn body, string clip, float mix)
@@ -524,11 +485,12 @@ namespace BlueArchive.SpineAnimation
             }
         }
 
-        private static void FitWeapon(WearerState state, ThingWithComps equipment)
+        private static void FitWeapon(WearerState state, ThingWithComps equipment, int tick)
         {
             state.DraftedItem = equipment;
-            state.DraftWeapon = TryFitWeapon(equipment, false);
-            state.AimPose = state.DraftWeapon == null ? null : new ShirokoAimPose(state.DraftWeapon);
+            state.LastRangedFitTick = tick;
+            state.DraftWeapon = equipment == null ? null : TryFitWeapon(equipment, false);
+            state.AimPose = new ShirokoAimPose(state.DraftWeapon);
         }
 
         private static ShirokoDraftWeapon TryFitWeapon(ThingWithComps equipment, bool melee)
@@ -558,15 +520,12 @@ namespace BlueArchive.SpineAnimation
                 {
                     return;
                 }
-                if (state.Draw == CombatDraw.Melee && state.Body?.ActiveSkeletonDef == UniformRig
-                    && state.AppliedMeleeWeapon?.Fitted == true && MeleeEquipment(__0) == state.MeleeItem)
+                if ((state.Draw == CombatDraw.Melee && state.Body?.ActiveSkeletonDef == UniformRig
+                    && state.AppliedMeleeWeapon?.Fitted == true)
+                    || (state.AppliedDraftWeapon?.Fitted == true && HasRangedPose(state)))
                 {
-                    replacedWeapon = state.MeleeItem;
-                }
-                else if (state.AppliedDraftWeapon?.Fitted == true && HasRangedPose(state)
-                    && RangedEquipment(__0) == state.DraftedItem)
-                {
-                    replacedWeapon = state.DraftedItem;
+                    // Vanilla draws the primary, even if a sidearm made the attack.
+                    replacedWeapon = __0.equipment?.Primary;
                 }
             }
 
@@ -599,7 +558,7 @@ namespace BlueArchive.SpineAnimation
                     return true;
                 }
 
-                return !HasRangedPose(state) || RangedEquipment(pawn) != state.DraftedItem
+                return !HasRangedPose(state) || state.AppliedDraftWeapon?.Fitted != true
                     || pawn.stances?.curStance is Stance_Busy { verb: { IsMeleeAttack: true } };
             }
         }
@@ -609,32 +568,40 @@ namespace BlueArchive.SpineAnimation
         {
             private static void Postfix(Pawn ___pawn)
             {
-                if (TryGetWearer(___pawn, out WearerState state) && CanPose(___pawn)
-                    && MeleeEquipment(___pawn) is ThingWithComps equipment)
+                if (TryGetWearer(___pawn, out WearerState state) && CanPose(___pawn))
                 {
-                    state.LastMeleeItem = equipment;
-                    state.LastMeleeTick = Find.TickManager.TicksGame;
+                    state.RangedAttack.Clear();
+                    state.MeleeAttack.Begin(Find.TickManager.TicksGame, ___pawn.equipment?.Primary);
                 }
             }
         }
 
         [HarmonyPatch(typeof(ThingWithComps), nameof(ThingWithComps.Notify_UsedWeapon))]
-        private static class Fired
+        private static class WeaponUsed
         {
             private static void Postfix(ThingWithComps __instance, Pawn __0)
             {
-                if (__instance.def.IsRangedWeapon && __0?.equipment?.Primary == __instance
-                    && __0.stances?.curStance is not Stance_Busy { verb: { IsMeleeAttack: true } }
-                    && TryGetWearer(__0, out WearerState state))
+                if (!TryGetWearer(__0, out WearerState state)) return;
+                if (__instance.def.IsMeleeWeapon && CanPose(__0))
+                {
+                    state.RangedAttack.Clear();
+                    state.MeleeAttack.Begin(Find.TickManager.TicksGame, __instance);
+                }
+                else if (__instance.def.IsRangedWeapon
+                    && __0.stances?.curStance is not Stance_Busy { verb: { IsMeleeAttack: true } })
                 {
                     int tick = Find.TickManager.TicksGame;
-                    state.LastShotItem = __instance;
-                    state.LastShotTick = tick;
-                    if (!state.Aiming && AimStance(__0, __instance) == null)
-                    {
+                    // A gun used for a melee hit also sends Notify_UsedWeapon before cooldown begins.
+                    if (state.MeleeAttack.Tick == tick) return;
+                    state.MeleeAttack.Clear();
+                    if (!state.Aiming || state.DraftedItem != __instance)
                         state.LastAimItem = null;
+                    state.RangedAttack.Fired(__instance, tick);
+                    if (!TryResolveRangedAim(__0, state, __instance, tick, out _))
+                    {
+                        state.LastAimItem = __instance;
+                        state.LastAimAngle = __0.Rotation.AsAngle;
                     }
-                    TryResolveRangedAim(__0, state, __instance, tick, out _);
                 }
             }
         }
