@@ -57,3 +57,13 @@ eyes-half
 bounds: 1078, 1674, 208, 112
 eyes-closed
 bounds: 1290, 1674, 208, 112
+draft-hand-near
+bounds: 1378, 764, 80, 80
+review-far-fingers
+bounds: 480, 1880, 96, 80
+aim-sleeve-far
+bounds: 1210, 488, 160, 192
+aim-jacket
+bounds: 886, 488, 320, 272
+aim-sleeve-near
+bounds: 1374, 488, 256, 240

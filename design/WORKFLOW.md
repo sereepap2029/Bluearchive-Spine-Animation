@@ -94,6 +94,12 @@ Select the looping `Walk` clip when the pawn starts moving and blend back to `Id
 
 On a test map, verify equip and removal, a save with the uniform already worn, multiple wearers, and directional alignment. Check that an unsupported pose can leave the model blank and that normal rendering returns after outfit removal. Follow the release scope and acceptance checks in [PLAN.md](../PLAN.md).
 
+### Keep weapon adjustments specific to the outfit
+
+Apply melee and ranged weapon adjustments only to pawns wearing the matching outfit. For Shiroko, check `Shiroko_uniform` before changing the grip, angle, carry pose, aim, recoil, swing, or projectile visuals. Suppress the vanilla weapon draw only when the active outfit rig has fitted that pawn's current weapon. Clear the custom pose and restore normal rendering when the outfit comes off. Leave shared weapon definitions, textures, stats, and combat mechanics unchanged. [Outfit and weapon checks](../Source/ShirokoIdle.cs) · [Projectile visuals](../Source/ShirokoProjectileVisual.cs)
+
+Verify with two pawns using the same weapon type, one wearing the outfit and one without it. Compare melee guard and swing, then ranged carry, aim, and fire. The second pawn must retain vanilla behavior throughout. Remove the outfit from the first pawn and repeat the checks to confirm normal rendering returns.
+
 ## 8. Design, review, and integrate a drafted weapon hold
 
 1. **Block the carry pose from the reference.** Keep the stock high and the fore-end sloping down across the body. Place the higher grip near the chest. Put the lower hand underneath the fore-end and show the curled fingers on its visible side. Draw the wrists into the cuffs and keep the elbows consistent with those hand positions. On Shiroko, the [approved front hold](Shiroko/previews/animation/shiroko-drafted-hold-south-v5.mp4) is the pose reference for the other facings.
@@ -118,9 +124,19 @@ For a future character that uses this attachment code, reuse the same vertical m
 
 To regenerate Shiroko's previews from the local working files, run `node design/Shiroko/working/draft-walk/build.cjs` for walk or add `--idle` for idle. The user confirmed the drafted walk and ear flick in RimWorld.
 
-### Melee carry
+### One-handed melee
 
-Melee equipment currently uses the regular idle and walk with RimWorld's weapon rendering. To add a custom melee carry, design a separate hold for its grip style and reuse the drafted facing and attachment systems. For a one-handed hold, align the weapon using a hand pivot and its orientation, with scale calibrated to the character. For a two-handed hold, fit it to both animated anchors. If the weapon should stay in that grip while walking, author and review a separate melee walk loop. Select the melee clips and grip profile based on the equipped item.
+1. **Block the hold, strike, and recovery together.** Shiroko's blade starts angled up from the waist. Her free hand stays separate and tucks behind the torso with its sleeve during the forward strike. Seat the wrist inside the cuff. Keep the skirt, satchel, and shoes on their own stable layers so the sleeve and leg motion does not pull the costume out of shape. [Approved v5 preview](Shiroko/previews/animation/shiroko-one-handed-melee-v5.mp4) · [Editable review rig](Shiroko/working/melee-review-v5/pose-review.cjs)
+2. **Fit the equipped weapon to the near hand.** Keep the review prop in the local preview and use the near-hand grip and length guide in the installed rig. The same three-quarter clips are available on every facing asset. West mirrors east, and north and south retain the last horizontal facing through guard, strike, and recovery. [Weapon fitting](../Source/ShirokoDraftWeapon.cs) · [Facing and clip selection](../Source/ShirokoIdle.cs)
+3. **Promote after approval.** Run `node design/Shiroko/working/melee-review-v5/pose-review.cjs` and `pwsh -File design/Shiroko/working/melee-review-v5/render-review.ps1 -ForGame` before `node Source/PackDraft.cjs --promote`. Promotion splits the review into `MeleeIdle` and `MeleeSwing`, removes the review sword, and shares the repaired satchel with the side-facing aim and firing clips. Run `node Source/PackDraft.cjs` to install an asset-only update. Rebuild with `Source/Build.ps1` when the C# adapter changes. [Draft packaging](../Source/PackDraft.cjs)
+4. **Verify the stance handoff.** Draft a uniform wearer with a melee weapon and check the stationary guard, strike, and return to guard. Repeat facing west, then turn north or south. Check the single weapon draw, the far hand passing behind the body, and the return from melee to ordinary movement. Check ranged aim and fire after switching weapons.
+
+
+#### Melee weapon pointing down
+
+Core melee sprites have the handle on the left and the tip on the right. RimWorld uses `equippedAngleOffset` for its own draw pose. Treating that value as the sprite's orientation turned the approved 21° guard into a −44° blade angle on a sword with a −65° offset. Fit the weapon along the horizontal centerline of its visible bounds, with the grip at 18% and the second anchor at 82%. Let `melee-grip` and `melee-length` set the direction throughout the guard, strike, and recovery. Mirror the entire pose together.
+
+After rebuilding the DLL, run the [local melee angle check](Shiroko/working/melee-angle/check-melee.ps1). It passes a horizontal test texture through the installed weapon adapter with offsets of −65°, −25°, and 0°. Check that the handle stays in the fist and the blade follows the length guide on every frame. A preview prop alone skips the equipped weapon adapter and can hide this error.
 
 ## 9. Design, review, and integrate Aim and Shoot
 
@@ -150,6 +166,14 @@ Check for skeleton replacement when a pawn changes poses. Shiroko's earlier setu
 4. **Verify in-game transitions.** Check regular and drafted movement, aim and recoil, the return to idle, an unsupported pose, and appearance after removing the outfit. [Current render hooks](../Source/ShirokoMapRendering.cs)
 
 Shiroko's temporary recovery inspected both render passes, forced a rebuild for missing or mixed requests, retried on the draw thread, and logged failures after shooting. The single-rig build with filtering at draw-list creation replaced that recovery. Offline checks verified list reuse and outfit-scoped suppression. The user confirmed the optimized build in RimWorld.
+
+### Legs crossing when firing after a stop
+
+Shiroko could enter `Aim` while `DraftWalk` was still blending into `DraftIdle`. At that point the thighs, shins, and feet could still have the translations, rotations, and scales from a partially completed step. Spine's setup blend writes only the channels keyed by the sampled clip. The previous `Aim` and `Shoot` exports left those leg channels unkeyed, so the feet could stay in the interrupted stride during recoil. The visible distortion depended on the phase at which the pawn stopped. [Aim pose sampling](../Source/ShirokoAimPose.cs)
+
+During promotion, find the thigh, shin, and foot bones keyed by `DraftWalk`, including the root-weighted side chains and the north walk bones. On both `Aim` and `Shoot`, fill missing translation and rotation channels with zero setup offsets and missing scale channels with unit multipliers. Keep any authored firing keys. The south asset takes the corrected side clips, and west mirrors east. Promote and install the regenerated draft assets, then restart RimWorld to reload them. [Planted firing keys](../Source/PackDraft.cjs)
+
+Compare leg and shoe vertices from a standing aim and shot with those from several phases of drafted walking. Include a shot that interrupts the walk-to-idle blend after one tick, a direct walk-to-aim transition, multiple recoil times, and the return to aim. The installed-runtime check reproduced the larger leg displacement on east and mirrored west during the stop blend. After promotion, every sampled firing pose matched the corresponding standing sample across all four facings. [Walk-to-fire check](Shiroko/working/firing-stance-fix/check-walk-to-fire.ps1)
 
 ### Projectile visual alignment
 

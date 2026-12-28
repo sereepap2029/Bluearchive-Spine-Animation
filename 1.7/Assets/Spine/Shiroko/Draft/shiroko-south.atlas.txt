@@ -66,6 +66,8 @@ draft-hand-near
 bounds: 1378, 764, 80, 80
 held-draft-weapon
 bounds: 1462, 764, 480, 416
+review-far-fingers
+bounds: 480, 1880, 96, 80
 
 shiroko-south.png
 size: 2048, 2048

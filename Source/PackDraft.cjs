@@ -1,11 +1,13 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const {freeHandRegion, prepareMelee, rigidSatchel} = require("./ShirokoMelee.cjs");
 
 const root = path.resolve(__dirname, "..");
 const work = path.join(root, "design/Shiroko/working");
 const production = path.join(root, "design/Shiroko/build/Draft");
 const destination = path.join(root, "1.7/Assets/Spine/Shiroko/Draft");
 const approvedAim = path.join(work, "aim-shoot/v4");
+const approvedMelee = path.join(work, "melee-review-v5");
 
 const exportsToPack = [
   ["south", "shiroko-south", "combat-directional/south"],
@@ -52,6 +54,21 @@ function renameClip(clip, prefix) {
   };
 }
 
+function plantFiringLegs(walk, aim, shoot) {
+  const planted = {
+    translate: [{x: 0, y: 0}],
+    rotate: [{value: 0}],
+    scale: [{x: 1, y: 1}]
+  };
+  for (const bone of Object.keys(walk.bones)) {
+    if (!/(?:^|-)(thigh|shin|foot)(?:-|$)/.test(bone)) continue;
+    // Aim can interrupt the walk-to-idle mix. Spine leaves unkeyed transforms at their last values.
+    for (const clip of [aim, shoot]) {
+      clip.bones[bone] = {...planted, ...clip.bones[bone]};
+    }
+  }
+}
+
 function combineSouth(front, side) {
   const skeleton = structuredClone(side.skeleton);
   const prefix = name => `front-carry-${name}`;
@@ -96,18 +113,62 @@ function addUniformPoses(asset, regular) {
   skeleton.skeleton.hash = `${skeleton.skeleton.hash}-uniform-v1`;
 }
 
-function shareRegularPage(sideAtlas, regularAtlas) {
-  const regions = [...regularAtlas.matchAll(/^([^:\r\n]+)\r?\nbounds: ([^\r\n]+)$/gm)];
-  const sideRegions = new Map([...sideAtlas.matchAll(/^([^:\r\n]+)\r?\nbounds: ([^\r\n]+)$/gm)]
+function addMeleePoses(skeleton, melee) {
+  const prefix = name => name === "review-sword" ? "melee-weapon" : `melee-${name.replace(/^(?:review-)+/, "")}`;
+  const existing = skeleton.slots;
+  const meleeSlots = graftLayer(skeleton, melee, prefix, name => name);
+  // Appending the new slots keeps the existing combat draw-order offsets intact.
+  skeleton.slots = [...existing, ...withoutSetup(meleeSlots)];
+  const hiddenMelee = hideSlots(meleeSlots);
+  for (const [name, clip] of Object.entries(skeleton.animations)) {
+    if (name !== "AimPitch") clip.slots = {...clip.slots, ...hiddenMelee};
+  }
+
+  const setup = {...hideSlots(existing), ...hiddenMelee, ...setupSlots(meleeSlots)};
+  for (const [name, source] of Object.entries(melee.animations)) {
+    const clip = renameClip(source, prefix);
+    clip.slots = {...setup, ...clip.slots};
+    skeleton.animations[name] = clip;
+  }
+  skeleton.skeleton.hash += "-melee-v5";
+}
+
+function atlasRegions(atlas) {
+  return new Map([...atlas.matchAll(/^([^:\r\n]+)\r?\nbounds: ([^\r\n]+)$/gm)]
     .map(([, name, bounds]) => [name, bounds]));
-  if (!regions.length || regions.some(([, name, bounds]) => sideRegions.get(name) !== bounds)) {
+}
+
+function shareRegularPage(sideAtlas, regularAtlas, melee) {
+  const regions = atlasRegions(regularAtlas);
+  const sideRegions = atlasRegions(sideAtlas);
+  if (!regions.size || [...regions].some(([name, bounds]) => sideRegions.get(name) !== bounds)) {
     throw new Error("The approved idle atlas regions must match the side combat page.");
   }
 
-  return regularAtlas.trim().replace(/^[^\r\n]+/, sideAtlas.split(/\r?\n/, 1)[0]);
+  const page = regularAtlas.trim().replace(/^[^\r\n]+/, sideAtlas.split(/\r?\n/, 1)[0]);
+  const extra = new Set();
+  for (const slot of Object.values(melee.skins[0].attachments)) {
+    for (const [name, attachment] of Object.entries(slot)) {
+      const region = attachment.path ?? name;
+      if (!regions.has(region)) extra.add(region);
+    }
+  }
+  return [page, ...[...extra].map(name => {
+    const bounds = sideRegions.get(name);
+    if (!bounds) throw new Error(`The approved side combat page is missing ${name}.`);
+    return `${name}\nbounds: ${bounds}`;
+  })].join("\n");
 }
 
 async function promoteDraft() {
+  const [melee, meleeAtlas, meleeArt] = await Promise.all([
+    fs.readFile(path.join(approvedMelee, "shiroko-review.spine.json"), "utf8").then(JSON.parse).then(prepareMelee),
+    fs.readFile(path.join(approvedMelee, "shiroko-review.atlas"), "utf8"),
+    fs.readFile(path.join(approvedMelee, "shiroko-combat-game.png"))
+  ]);
+  const handBounds = atlasRegions(meleeAtlas).get(freeHandRegion);
+  if (!handBounds) throw new Error("The approved melee atlas is missing the free hand.");
+
   const assets = await Promise.all(exportsToPack.map(async ([facing, stem, directory]) => {
     const source = path.join(work, directory, stem);
     const hasAim = facing !== "south";
@@ -124,8 +185,10 @@ async function promoteDraft() {
         || (hasAim && (!Aim || !Shoot || !AimPitch))) {
       throw new Error(`Missing the approved animation export for ${stem}.`);
     }
+    if (hasAim) plantFiringLegs(DraftWalk, Aim, Shoot);
 
     if (facing === "east") {
+      skeleton.skins.find(({name}) => name === "default").attachments.satchel.satchel = rigidSatchel(melee);
       const guides = await fs.readFile(path.join(rigFolder, "weapon-guides.json"), "utf8").then(JSON.parse);
       for (const [side, arm] of Object.entries(guides.armGuides)) {
         const mount = side === "near" ? "weapon-grip" : "weapon-support";
@@ -144,7 +207,9 @@ async function promoteDraft() {
       delete clip.slots["held-weapon"];
       delete clip.slots["preview-flare"];
     }
-    return {stem, skeleton, atlas, texture};
+    return facing === "east"
+      ? {stem, skeleton, atlas: `${atlas.trimEnd()}\n${freeHandRegion}\nbounds: ${handBounds}\n`, texture: meleeArt}
+      : {stem, skeleton, atlas, texture};
   }));
 
   const south = assets.findIndex(asset => asset.stem === "shiroko-south");
@@ -155,10 +220,13 @@ async function promoteDraft() {
     fs.readFile(`${regularPath}.spine.json`, "utf8").then(JSON.parse),
     fs.readFile(`${regularPath}.atlas.txt`, "utf8")
   ]);
-  const regularPage = shareRegularPage(side.atlas, regularAtlas);
+  const regularPage = shareRegularPage(side.atlas, regularAtlas, melee);
   const north = assets.find(asset => asset.stem === "shiroko-north");
   north.atlas = `${north.atlas.trimEnd()}\n\n${regularPage}\n`;
-  for (const asset of assets) addUniformPoses(asset, regular);
+  for (const asset of assets) {
+    addUniformPoses(asset, regular);
+    addMeleePoses(asset.skeleton, melee);
+  }
 
   await fs.mkdir(production, {recursive: true});
   await Promise.all(assets.flatMap(({stem, skeleton, atlas, texture}) => [

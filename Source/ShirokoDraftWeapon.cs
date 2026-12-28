@@ -35,6 +35,7 @@ namespace BlueArchive.SpineAnimation
         private readonly Color color;
         private readonly Vector2 grip;
         private readonly Vector2 support;
+        private float meleeScale;
         private Vector2 aimSupport;
         private Vector2 muzzle = new(0.97f, 0.5f);
         private readonly ConditionalWeakTable<Skeleton, MeshAttachment> attachments = new();
@@ -66,7 +67,7 @@ namespace BlueArchive.SpineAnimation
         internal float GripAxisAngle => Mathf.Atan2(
             (grip.y - aimSupport.y) * region.height, (aimSupport.x - grip.x) * region.width) * Mathf.Rad2Deg;
 
-        internal static ShirokoDraftWeapon TryCreate(ThingWithComps weapon)
+        internal static ShirokoDraftWeapon TryCreate(ThingWithComps weapon, bool melee = false)
         {
             if (RuntimeSkeleton == null || AtlasTexture == null)
             {
@@ -84,6 +85,20 @@ namespace BlueArchive.SpineAnimation
             if (material == null || material.mainTexture is not Texture2D texture || texture.width < 2 || texture.height < 2)
             {
                 return null;
+            }
+
+            if (melee)
+            {
+                TextureBounds silhouette = BoundsCache.GetValue(texture, FindBounds);
+                // Core melee textures point right. The grip bone supplies the entire pose angle,
+                // including the tilt that vanilla would otherwise add via equippedAngleOffset.
+                const float handle = 0.18f;
+                const float blade = 1f - handle;
+                return new ShirokoDraftWeapon(texture, material.color,
+                    silhouette.Sample(handle, 0.5f), silhouette.Sample(blade, 0.5f))
+                {
+                    meleeScale = Mathf.Clamp(graphic.drawSize.x, 0.55f, 1.45f) * (blade - handle)
+                };
             }
 
             foreach (ShirokoWeaponGripDef profile in DefDatabase<ShirokoWeaponGripDef>.AllDefsListForReading)
@@ -115,6 +130,24 @@ namespace BlueArchive.SpineAnimation
         internal void Apply(ISkeletonPose pose)
         {
             Fit(GetSkeleton(pose), false);
+        }
+
+        internal void ApplyMelee(ISkeletonPose pose)
+        {
+            Skeleton skeleton = GetSkeleton(pose);
+            Slot slot = skeleton?.FindSlot("melee-weapon");
+            Bone lengthGuide = skeleton?.FindBone("melee-length");
+            if (slot == null || lengthGuide == null)
+            {
+                fitted = false;
+                return;
+            }
+
+            MeshAttachment mesh = attachments.GetValue(skeleton, CreateMesh);
+            fitted = FitQuad(mesh.Vertices, region.width, region.height, grip, support,
+                Vector2.zero, new Vector2(lengthGuide.Data.X * meleeScale, 0f), false);
+            mesh.Triangles = FrontTriangles;
+            slot.Attachment = fitted ? mesh : null;
         }
 
         internal static Skeleton GetSkeleton(ISkeletonPose pose)
